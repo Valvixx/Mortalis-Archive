@@ -1,5 +1,7 @@
 import { createApp } from 'vue'
-import '@fontsource/cormorant-garamond/600.css'
+import '@fontsource/unifrakturmaguntia/latin-400.css'
+import '@fontsource/oranienbaum/latin-400.css'
+import '@fontsource/oranienbaum/cyrillic-400.css'
 import '@fontsource/pt-serif/400.css'
 import '@fontsource/pt-serif/400-italic.css'
 import '@fontsource/pt-serif/700.css'

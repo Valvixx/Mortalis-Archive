@@ -1,7 +1,8 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import notes from 'mortalis:content'
-import cover from './cover.png'
+import cover from './cover.jpg'
+import { searchNotes } from './search.js'
 
 const route = ref(location.hash)
 const navOpen = ref(false)
@@ -24,18 +25,17 @@ const descriptions = {
   Религия: 'Божества, верования и догматы.'
 }
 const marks = { Введение: '◇', Государства: '♜', Религия: '✧' }
-const results = computed(() => {
-  const words = filter.value.toLocaleLowerCase('ru').trim().split(/\s+/).filter(Boolean)
-  if (!words.length) return notes
-  return notes.filter(note => {
-    const haystack = (note.title + ' ' + note.folder + ' ' + note.search).toLocaleLowerCase('ru')
-    return words.every(word => haystack.includes(word))
-  }).sort((a, b) => Number(words.every(word => b.title.toLowerCase().includes(word))) - Number(words.every(word => a.title.toLowerCase().includes(word))))
-})
+const results = computed(() => searchNotes(notes, filter.value))
 const position = computed(() => article.value ? notes.indexOf(article.value) : -1)
 function openSearch() {
   filter.value = ''
   if (!dialog.value.open) dialog.value.showModal()
+}
+function openFirstResult() {
+  const first = results.value[0]
+  if (!first) return
+  dialog.value.close()
+  location.hash = url(first.note.id)
 }
 function hashChanged() { route.value = location.hash }
 function keyboard(event) {
@@ -88,19 +88,27 @@ onUnmounted(() => {
     </aside>
     <main id="main" ref="main" tabindex="-1">
       <template v-if="!article && !invalid">
-        <section class="hero" :style="{ backgroundImage: 'linear-gradient(90deg, #12100de8, #12100d94 48%, #12100d12 100%), url(' + cover + ')' }">
+        <section class="hero">
+          <div class="rose rose-backdrop" aria-hidden="true">
+            <i v-for="petal in 8" :key="petal" :style="{ '--petal': petal }"></i>
+          </div>
           <div class="hero-content">
             <p class="eyebrow"><span aria-hidden="true"></span> Архив мира · GURPS</p>
             <h1>Mortalis</h1>
             <p class="lead">Мир забыл своё прошлое. Излом меняет настоящее, а Неприкаянные скитаются по его землям.</p>
             <a v-if="intro" class="primary" :href="url(intro.id)">Начать чтение <span aria-hidden="true">→</span></a>
           </div>
+          <div class="portrait-frame">
+            <div class="portrait-inner">
+              <img :src="cover" width="992" height="1424" fetchpriority="high" alt="Фигуры в багровых капюшонах перед готическим сводом">
+            </div>
+          </div>
         </section>
         <section class="sections">
-          <div class="section-title"><h2>Разделы архива</h2><span></span></div>
+          <div class="section-title"><h2>Разделы архива</h2><span aria-hidden="true"></span></div>
           <div class="cards">
             <a v-for="group in categories" :key="group.name" class="card" :href="url(group.entries[0].id)">
-              <span class="card-mark" aria-hidden="true">{{ marks[group.name] || '◇' }}</span>
+              <span class="card-mark" aria-hidden="true"><span>{{ marks[group.name] || '◇' }}</span></span>
               <h3>{{ group.name }}</h3>
               <p v-if="descriptions[group.name]">{{ descriptions[group.name] }}</p>
               <span class="card-arrow" aria-hidden="true">↗</span>
@@ -133,12 +141,18 @@ onUnmounted(() => {
   </div>
   <dialog ref="dialog" class="search-dialog" @click.self="dialog.close()">
     <div class="dialog-body">
-      <form method="dialog" class="dialog-bar">
+      <form class="dialog-bar" @submit.prevent="openFirstResult">
         <input v-model="filter" autofocus type="search" aria-label="Поиск по архиву" placeholder="Поиск по архиву">
-        <button aria-label="Закрыть поиск">×</button>
+        <button type="button" aria-label="Закрыть поиск" @click="dialog.close()">×</button>
       </form>
       <div class="results">
-        <a v-for="note in results" :key="note.id" :href="url(note.id)" @click="dialog.close()">{{ note.title }}<small>{{ note.folder }}</small></a>
+        <a v-for="{ note, title, snippets } in results" :key="note.id" :href="url(note.id)" @click="dialog.close()">
+          <strong><template v-for="(segment, index) in title" :key="index"><mark v-if="segment.hit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></strong>
+          <small v-if="note.folder">{{ note.folder }}</small>
+          <span v-for="(snippet, index) in snippets" :key="index" class="search-snippet">
+            <template v-for="(segment, part) in snippet" :key="part"><mark v-if="segment.hit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
+          </span>
+        </a>
         <p v-if="!results.length">По вашему запросу ничего не найдено.</p>
       </div>
     </div>

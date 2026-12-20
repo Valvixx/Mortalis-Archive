@@ -8,14 +8,17 @@ importers:
 
   .:
     dependencies:
-      '@fontsource/cormorant-garamond':
-        specifier: ^5.2.0
-        version: 5.3.1
       '@fontsource/ibm-plex-mono':
         specifier: ^5.2.0
         version: 5.3.2
+      '@fontsource/oranienbaum':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/pt-serif':
         specifier: ^5.2.0
+        version: 5.3.1
+      '@fontsource/unifrakturmaguntia':
+        specifier: ^5.3.1
         version: 5.3.1
       markdown-it:
         specifier: ^14.1.0
@@ -209,14 +212,17 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource/cormorant-garamond@5.3.1':
-    resolution: {integrity: sha512-p4s1hwOL1LRi3yttsa53gytDm1PwcBI7ImJ5K/IRtLOxajZCCaQKLsNPE6VBs4e2YL3WkB6vEMon5ocHqPeO6w==}
-
   '@fontsource/ibm-plex-mono@5.3.2':
     resolution: {integrity: sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==}
 
+  '@fontsource/oranienbaum@5.3.1':
+    resolution: {integrity: sha512-awWcQAcVOyodAX8Y7pU9Ej89jlNvfYt+tc7rUFZv3ecci1f29YZ4gLG5kHqjXWfx9OF5Et6iCBM2F8LMOHQsbw==}
+
   '@fontsource/pt-serif@5.3.1':
     resolution: {integrity: sha512-WHWFBg0mjGgXO/bhlkWl00CEhB+fCnbp7Jf9mWNiOW82uywFhhTtAkUH7S3lIyMPW+SUdvSp1BtFP3gsrZevpQ==}
+
+  '@fontsource/unifrakturmaguntia@5.3.1':
+    resolution: {integrity: sha512-EK2iSIrctlZOUze9u7kiFenXdcY2tPsTfFbcDBm0LbSkbi0Uas7qcZELDxffNfVZjEm2f9JmVwV8rIVNW1gnrw==}
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
@@ -635,11 +641,13 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource/cormorant-garamond@5.3.1': {}
-
   '@fontsource/ibm-plex-mono@5.3.2': {}
 
+  '@fontsource/oranienbaum@5.3.1': {}
+
   '@fontsource/pt-serif@5.3.1': {}
+
+  '@fontsource/unifrakturmaguntia@5.3.1': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
 

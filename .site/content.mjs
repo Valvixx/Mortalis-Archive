@@ -136,9 +136,22 @@ export async function buildContent(root) {
     token.attrSet('id', id)
     return renderer.renderToken(tokens, index, options)
   }
+  function searchableText(token) {
+    if (token.type === 'obsidian') {
+      const [target, alias] = token.meta.raw.split('|')
+      return token.meta.embed ? '' : alias || posix.basename(target.split('#')[0])
+    }
+    if (token.type === 'softbreak' || token.type === 'hardbreak') return ' '
+    return token.content
+  }
+
   for (const note of notes) {
-    note.html = md.render(note.body, note)
-    note.search = md.parse(note.body, {}).flatMap(token => token.type === 'inline' ? [token.content] : []).join(' ')
+    const tokens = md.parse(note.body, {})
+    note.html = md.renderer.render(tokens, md.options, note)
+    note.search = tokens
+      .filter(token => token.type === 'inline')
+      .map(token => token.children.map(searchableText).join('').replace(/\s+/gu, ' ').trim())
+      .filter(Boolean)
     delete note.body
     delete note.file
     delete note.name
