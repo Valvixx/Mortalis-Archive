@@ -104,6 +104,26 @@ export async function buildContent(root) {
     const url = media ? assetUrl(media) : noteUrl(file, heading, note)
     return url ? '<a href="' + escape(url) + '">' + escape(label) + '</a>' : '<span class="unresolved">' + escape(label) + '</span>'
   }
+  // Recognize a bare line break without enabling arbitrary HTML in notes.
+  md.inline.ruler.before('html_inline', 'obsidian_break', (state, silent) => {
+    const tag = /^<br[ \t]*\/?>/i.exec(state.src.slice(state.pos, state.posMax))
+    if (!tag) return false
+    if (!silent) state.push('obsidian_break', 'br', 0)
+    state.pos += tag[0].length
+    return true
+  })
+  md.renderer.rules.obsidian_break = () => '<br>'
+  md.renderer.rules.cell_separator = () => '<span class="cell-separator" aria-hidden="true"></span>'
+  md.renderer.rules.table_open = (tokens, index, options, note) =>
+    '<div class="table-region" role="region" aria-label="Таблица: ' +
+    escape(note.headings.at(-1)?.label || note.title) + '" tabindex="0"><table>\n'
+  md.renderer.rules.table_close = () => '</table></div>\n'
+  md.renderer.rules.search_block = (tokens, index, options, note, renderer) => {
+    const token = tokens[index]
+    return '<span class="search-block" data-block="' + token.meta.block + '">' +
+      renderer.renderInline(token.children, options, note) + '</span>'
+  }
+
   const originalImage = md.renderer.rules.image
   md.renderer.rules.image = (tokens, index, options, note, renderer) => {
     const token = tokens[index]
@@ -141,17 +161,36 @@ export async function buildContent(root) {
       const [target, alias] = token.meta.raw.split('|')
       return token.meta.embed ? '' : alias || posix.basename(target.split('#')[0])
     }
-    if (token.type === 'softbreak' || token.type === 'hardbreak') return ' '
+    if (['softbreak', 'hardbreak', 'obsidian_break', 'cell_separator'].includes(token.type)) return ' '
     return token.content
   }
 
   for (const note of notes) {
     const tokens = md.parse(note.body, {})
+    note.search = []
+    for (const [index, token] of tokens.entries()) {
+      if (token.type !== 'inline') continue
+      const parent = tokens[index - 1]
+      if (parent.type === 'td_open' || parent.type === 'th_open') {
+        const children = token.children
+        for (let child = children.length - 2; child > 0; child--) {
+          if (children[child - 1].type === 'obsidian_break' &&
+              children[child].type === 'text' && children[child].content.trim() === '---' &&
+              children[child + 1].type === 'obsidian_break') {
+            children[child].type = 'cell_separator'
+            children.splice(child + 1, 1)
+            children.splice(child - 1, 1)
+          }
+        }
+      }
+      const text = token.children.map(searchableText).join('').replace(/\s+/gu, ' ').trim()
+      if (!text) continue
+      const block = note.search.length
+      note.search.push({ block, text })
+      token.type = 'search_block'
+      token.meta = { block }
+    }
     note.html = md.renderer.render(tokens, md.options, note)
-    note.search = tokens
-      .filter(token => token.type === 'inline')
-      .map(token => token.children.map(searchableText).join('').replace(/\s+/gu, ' ').trim())
-      .filter(Boolean)
     delete note.body
     delete note.file
     delete note.name

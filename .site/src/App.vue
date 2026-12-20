@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import notes from 'mortalis:content'
 import cover from './cover.jpg'
-import { searchNotes } from './search.js'
+import { highlightArticle, searchNotes } from './search.js'
 
 const route = ref(location.hash)
 const navOpen = ref(false)
@@ -14,8 +14,22 @@ const decode = value => {
   try { return decodeURIComponent(value) } catch { return value }
 }
 const url = (id, heading = '') => '#/note/' + id.split('/').map(encodeURIComponent).join('/') + (heading ? '?' + encodeURIComponent(heading) : '')
-const target = computed(() => route.value.startsWith('#/note/') ? route.value.slice(7).split('?').map(decode) : [])
-const article = computed(() => byId.get(target.value[0]))
+const target = computed(() => {
+  if (!route.value.startsWith('#/note/')) return {}
+  const [encodedId, option = ''] = route.value.slice(7).split('?')
+  const id = decode(encodedId)
+  if (!option.startsWith('hit=')) return { id, heading: decode(option) }
+  const parameters = new URLSearchParams(option)
+  const block = parameters.get('hit')
+  const query = parameters.get('q')
+  return /^\d+$/.test(block ?? '') && query ? { id, hit: { block, query } } : { id }
+})
+const hitUrl = (note, snippet) => url(note.id) + '?hit=' + snippet.block + '&q=' + encodeURIComponent(snippet.query)
+const article = computed(() => byId.get(target.value.id))
+const renderedArticle = computed(() => {
+  if (!article.value) return ''
+  return target.value.hit ? highlightArticle(article.value.html, target.value.hit) : article.value.html
+})
 const invalid = computed(() => Boolean(route.value && route.value !== '#/' && !article.value))
 const intro = byId.get('Введение/Введение-Оглавление') ?? notes[0]
 const categories = [...Map.groupBy(notes, note => note.folder.split('/')[0] || 'Заметки')].map(([name, entries]) => ({ name, entries }))
@@ -34,8 +48,10 @@ function openSearch() {
 function openFirstResult() {
   const first = results.value[0]
   if (!first) return
+  const destination = first.snippets.length ? hitUrl(first.note, first.snippets[0]) : url(first.note.id)
   dialog.value.close()
-  location.hash = url(first.note.id)
+  if (route.value === destination) showTarget()
+  else location.hash = destination
 }
 function hashChanged() { route.value = location.hash }
 function keyboard(event) {
@@ -44,22 +60,30 @@ function keyboard(event) {
     openSearch()
   }
 }
-watch(route, async () => {
+async function showTarget() {
+  const activeRoute = route.value
   navOpen.value = false
   document.title = article.value ? article.value.title + ' — Mortalis' : 'Mortalis — Архив мира'
   await nextTick()
-  const heading = target.value[1]
-  const element = heading && document.getElementById(heading)
-  if (element && main.value.contains(element)) element.scrollIntoView()
-  else window.scrollTo(0, 0)
-  if (!heading) main.value.focus({ preventScroll: true })
-})
-onMounted(async () => {
+  if (target.value.hit || target.value.heading) await document.fonts.ready
+  if (activeRoute !== route.value) return
+  const heading = target.value.heading && document.getElementById(target.value.heading)
+  const match = main.value.querySelector('.article-match, .search-target')
+  const element = heading || (match?.querySelector('.article-match') ?? match)
+  main.value.focus({ preventScroll: true })
+  if (element && main.value.contains(element)) {
+    element.scrollIntoView({ block: target.value.hit ? 'center' : 'start' })
+  } else window.scrollTo(0, 0)
+}
+function closeResult(event) {
+  dialog.value.close()
+  if (event.currentTarget.hash === route.value) showTarget()
+}
+watch(route, showTarget)
+onMounted(() => {
   addEventListener('hashchange', hashChanged)
   addEventListener('keydown', keyboard)
-  if (article.value) document.title = article.value.title + ' — Mortalis'
-  await nextTick()
-  if (target.value[1]) document.getElementById(target.value[1])?.scrollIntoView()
+  if (article.value) showTarget()
 })
 onUnmounted(() => {
   removeEventListener('hashchange', hashChanged)
@@ -70,7 +94,8 @@ onUnmounted(() => {
 <template>
   <a class="skip" href="#main" @click.prevent="main.focus()">К содержанию</a>
   <header class="top">
-    <a class="brand" href="#/"><span aria-hidden="true">✦</span> Mortalis</a>
+    <a class="brand" href="#/">Mortalis</a>
+    <div class="header-tracery" aria-hidden="true"></div>
     <div class="top-actions">
       <button class="menu" type="button" aria-controls="sidebar" :aria-expanded="navOpen" @click="navOpen = !navOpen">Разделы</button>
       <button class="search-button" type="button" @click="openSearch"><span class="lens" aria-hidden="true"></span> Поиск <kbd>Ctrl K</kbd></button>
@@ -120,7 +145,7 @@ onUnmounted(() => {
         <article class="article">
           <div class="crumb"><a href="#/">Архив</a><template v-if="article.folder"> / {{ article.folder.replaceAll('/', ' / ') }}</template></div>
           <h1>{{ article.title }}</h1>
-          <div class="prose" v-html="article.html"></div>
+          <div class="prose" v-html="renderedArticle"></div>
           <nav v-if="article.related.length" class="related" aria-label="Связанные статьи">
             <h2>Связанные статьи</h2>
             <a v-for="id in article.related" :key="id" :href="url(id)">{{ byId.get(id).title }}</a>
@@ -146,13 +171,16 @@ onUnmounted(() => {
         <button type="button" aria-label="Закрыть поиск" @click="dialog.close()">×</button>
       </form>
       <div class="results">
-        <a v-for="{ note, title, snippets } in results" :key="note.id" :href="url(note.id)" @click="dialog.close()">
-          <strong><template v-for="(segment, index) in title" :key="index"><mark v-if="segment.hit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></strong>
-          <small v-if="note.folder">{{ note.folder }}</small>
-          <span v-for="(snippet, index) in snippets" :key="index" class="search-snippet">
-            <template v-for="(segment, part) in snippet" :key="part"><mark v-if="segment.hit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
-          </span>
-        </a>
+        <div v-for="{ note, title, snippets } in results" :key="note.id" class="search-result">
+          <a :href="url(note.id)" class="result-title" @click="closeResult">
+            <strong><template v-for="(segment, index) in title" :key="index"><mark v-if="segment.hit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template></strong>
+            <small v-if="note.folder">{{ note.folder }}</small>
+          </a>
+          <a v-for="(snippet, index) in snippets" :key="index" class="search-snippet" :href="hitUrl(note, snippet)" @click="closeResult">
+            <template v-for="(segment, part) in snippet.parts" :key="part"><mark v-if="segment.hit">{{ segment.text }}</mark><template v-else>{{ segment.text }}</template></template>
+            <span class="snippet-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
         <p v-if="!results.length">По вашему запросу ничего не найдено.</p>
       </div>
     </div>

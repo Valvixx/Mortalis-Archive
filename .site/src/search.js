@@ -16,28 +16,34 @@ function highlight(text, pattern) {
   return segments
 }
 
+function queryTerms(query) {
+  return [...new Set((query.toLowerCase().match(tokenize) ?? []))].sort((a, b) => b.length - a.length)
+}
+
 function excerpts(paragraphs, terms, pattern) {
   const remaining = new Set(terms)
   const snippets = []
-  const blocks = paragraphs.map((text, index) => {
+  const blocks = paragraphs.map(({ block, text }, index) => {
     const short = [...text.matchAll(tokenize)].length < 5
     const next = paragraphs[index + 1]
-    return { text: short && next ? text + ' — ' + next : text, short }
+    return { block, text, context: short && next ? text + ' — ' + next.text : text, short }
   }).sort((a, b) => Number(a.short) - Number(b.short))
-  for (const { text } of blocks) {
+  for (const { block, text, context } of blocks) {
     if (!text.match(pattern)) continue
-    const words = [...text.matchAll(tokenize)]
+    const words = [...context.matchAll(tokenize)]
     for (const [index, word] of words.entries()) {
-      if (![...remaining].some(term => word[0].toLowerCase().includes(term))) continue
+      if (word.index >= text.length) break
+      const matched = [...remaining].filter(term => word[0].toLowerCase().includes(term))
+      if (!matched.length) continue
       const first = Math.max(0, index - 4)
       const last = Math.min(words.length - 1, index + 4)
       const start = words[first].index
       const end = words[last].index + words[last][0].length
-      const selection = text.slice(start, end)
+      const selection = context.slice(start, end)
       for (const term of remaining) {
-        if (selection.toLowerCase().includes(term)) remaining.delete(term)
+        if (text.slice(start, end).toLowerCase().includes(term)) remaining.delete(term)
       }
-      snippets.push(highlight((first ? '… ' : '') + selection + (last < words.length - 1 ? ' …' : ''), pattern))
+      snippets.push({ block, query: matched.join(' '), parts: highlight((first ? '… ' : '') + selection + (last < words.length - 1 ? ' …' : ''), pattern) })
       if (snippets.length === 3 || remaining.size === 0) return snippets
     }
   }
@@ -45,12 +51,12 @@ function excerpts(paragraphs, terms, pattern) {
 }
 
 export function searchNotes(notes, query) {
-  const terms = [...new Set((query.toLowerCase().match(tokenize) ?? []))].sort((a, b) => b.length - a.length)
+  const terms = queryTerms(query)
   if (!terms.length) return notes.map(note => ({ note, title: [{ text: note.title }], snippets: [] }))
   const pattern = literalPattern(terms)
   return notes.flatMap(note => {
     const title = note.title.toLowerCase()
-    const body = note.search.join(' ').toLowerCase()
+    const body = note.search.map(block => block.text).join(' ').toLowerCase()
     const folder = note.folder.toLowerCase()
     if (!terms.every(term => title.includes(term) || body.includes(term) || folder.includes(term))) return []
     return [{
@@ -60,4 +66,45 @@ export function searchNotes(notes, query) {
       snippets: excerpts(note.search, terms, pattern)
     }]
   }).sort((a, b) => b.rank - a.rank)
+}
+
+export function highlightArticle(html, hit) {
+  const terms = queryTerms(hit.query)
+  if (!terms.length) return html
+  const document = new DOMParser().parseFromString(html, 'text/html')
+  const block = document.querySelector('[data-block="' + hit.block + '"]')
+  if (!block) return html
+  block.classList.add('search-target')
+  const nodes = []
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+  let text = ''
+  while (walker.nextNode()) {
+    const node = walker.currentNode
+    if (node.nodeType === Node.TEXT_NODE) {
+      nodes.push({ node, start: text.length })
+      text += node.data
+    } else if (node.tagName === 'BR' || node.classList.contains('cell-separator')) text += ' '
+  }
+  const matches = [...text.matchAll(literalPattern(terms))]
+  for (const { node, start } of nodes) {
+    const end = start + node.length
+    const fragment = document.createDocumentFragment()
+    let last = 0
+    for (const match of matches) {
+      const left = Math.max(start, match.index) - start
+      const right = Math.min(end, match.index + match[0].length) - start
+      if (left >= right) continue
+      fragment.append(node.data.slice(last, left))
+      const marker = document.createElement('mark')
+      marker.className = 'article-match'
+      marker.textContent = node.data.slice(left, right)
+      fragment.append(marker)
+      last = right
+    }
+    if (last > 0) {
+      fragment.append(node.data.slice(last))
+      node.replaceWith(fragment)
+    }
+  }
+  return document.body.innerHTML
 }
