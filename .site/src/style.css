@@ -159,9 +159,8 @@ main { min-width: 0; outline: none; display: flex; flex-direction: column; }
 .card-arrow { position: absolute; right: 16px; top: 16px; font: 16px/1 var(--mono); }
 .card h3 { margin: 7px 0 2px; font: 400 29px/1 var(--display); }
 .card p { font-size: 14px; color: var(--muted); margin: 7px 0 0; }
-.reading { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 72ch) minmax(138px, 220px); gap: clamp(20px, 4vw, 70px); justify-content: center; padding: 42px clamp(22px, 4vw, 70px) 56px; }
-.reading:has(.table-region) { grid-template-columns: minmax(0, 1440px) minmax(138px, 208px); }
-.reading:has(.table-region) .prose > :not(.table-region) { max-width: 74ch; }
+.reading { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1440px); gap: clamp(20px, 4vw, 70px); justify-content: center; padding: 42px clamp(22px, 4vw, 70px) 56px; }
+.reading:has(> .toc) { grid-template-columns: minmax(0, 1440px) minmax(138px, 208px); }
 /* OpenClipart, public domain — https://freesvg.org/clip-art-of-a-branch-with-sharp-thorns */
 .reading::before, .reading::after {
   content: "";
@@ -233,16 +232,11 @@ footer > span:last-child { margin-left: auto; }
 .snippet-arrow { margin-left: .35em; color: var(--accent); }
 .results mark { color: #fff1f4; background: #703b4c; padding: 0 .11em; border-bottom: 1px solid var(--accent); }
 @media (max-width: 1360px) {
-  .reading:has(.table-region) { display: flex; flex-direction: column; }
-  .reading:has(.table-region) .toc { position: static; order: -1; max-height: 12rem; }
+  .reading { display: flex; flex-direction: column; }
+  .toc { position: static; order: -1; max-height: 180px; }
 }
 @media (max-width: 1050px) {
   .layout { grid-template-columns: 215px minmax(0, 1fr); }
-  .reading { grid-template-columns: minmax(0, 1fr) 135px; }
-}
-@media (max-width: 850px) {
-  .reading { display: flex; flex-direction: column; }
-  .toc { position: static; order: -1; max-height: 180px; }
 }
 @media (max-width: 680px) {
   :root { --masthead-height: 64px; }
