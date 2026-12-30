@@ -213,9 +213,8 @@ onUnmounted(() => {
           </div>
           <div class="portrait-frame">
             <div class="portrait-inner">
-              <img ref="coverImage" :src="cover" width="992" height="1424" fetchpriority="high" alt="Фигуры в багровых капюшонах перед готическим сводом">
+              <img :src="cover" width="992" height="1424" fetchpriority="high" alt="Фигуры в багровых капюшонах перед готическим сводом">
             </div>
-            <button type="button" class="image-control" aria-label="Открыть обложку на весь экран" title="Открыть на весь экран" @click="openImage($refs.coverImage)"><span class="lens" aria-hidden="true"></span></button>
           </div>
         </section>
         <section class="sections">
