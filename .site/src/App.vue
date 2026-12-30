@@ -7,6 +7,13 @@ import { highlightArticle, searchNotes } from './search.js'
 const route = ref(location.hash)
 const navOpen = ref(false)
 const dialog = ref()
+const imageDialog = ref()
+const preview = ref(null)
+const imageWidth = ref(null)
+const imageStage = ref()
+const previewImage = ref()
+const imageDragging = ref(false)
+let imageDrag = null
 const filter = ref('')
 const main = ref()
 const byId = new Map(notes.map(note => [note.id, note]))
@@ -41,7 +48,85 @@ const descriptions = {
 const marks = { Введение: '◇', Государства: '♜', Религия: '✧' }
 const results = computed(() => searchNotes(notes, filter.value))
 const position = computed(() => article.value ? notes.indexOf(article.value) : -1)
+function openImage(image) {
+  preview.value = { src: image.currentSrc || image.src, alt: image.alt }
+  imageWidth.value = null
+  imageDialog.value.showModal()
+}
+function toggleImageSize() {
+  const image = previewImage.value
+  if (!image?.naturalWidth) return
+  imageWidth.value = imageWidth.value === image.naturalWidth ? null : image.naturalWidth
+}
+function startImageDrag(event) {
+  const stage = imageStage.value
+  if (event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return
+  if (stage.scrollWidth <= stage.clientWidth && stage.scrollHeight <= stage.clientHeight) return
+  event.preventDefault()
+  event.currentTarget.setPointerCapture(event.pointerId)
+  imageDrag = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    left: stage.scrollLeft,
+    top: stage.scrollTop
+  }
+  imageDragging.value = true
+}
+function moveImageDrag(event) {
+  if (imageDrag?.id !== event.pointerId) return
+  imageStage.value.scrollLeft = imageDrag.left + imageDrag.x - event.clientX
+  imageStage.value.scrollTop = imageDrag.top + imageDrag.y - event.clientY
+}
+function endImageDrag() {
+  imageDrag = null
+  imageDragging.value = false
+}
+async function zoomImage(event) {
+  if (!event.shiftKey && !event.ctrlKey) return
+  event.preventDefault()
+  // Some browsers report Shift + wheel as horizontal scrolling.
+  const delta = event.deltaY || event.deltaX
+  const image = previewImage.value
+  const stage = imageStage.value
+  if (!delta || !image?.naturalWidth) return
+  const before = image.getBoundingClientRect()
+  if (!before.width || !before.height) return
+  const fit = Math.min(1, (stage.clientWidth - 16) / image.naturalWidth, (stage.clientHeight - 16) / image.naturalHeight)
+  const scale = before.width / image.naturalWidth
+  const next = Math.max(fit, Math.min(4, scale * (delta < 0 ? 1.2 : 1 / 1.2)))
+  imageWidth.value = next <= fit ? null : image.naturalWidth * next
+  await nextTick()
+  const after = image.getBoundingClientRect()
+  const x = (event.clientX - before.left) / before.width
+  const y = (event.clientY - before.top) / before.height
+  stage.scrollLeft += after.left + after.width * x - event.clientX
+  stage.scrollTop += after.top + after.height * y - event.clientY
+}
+function addImageButtons(prose) {
+  for (const image of prose.querySelectorAll('img')) {
+    if (image.closest('.image-preview')) continue
+    const anchor = image.closest('a')
+    const item = anchor ?? image
+    const frame = document.createElement('span')
+    frame.className = 'image-preview'
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'image-control'
+    button.setAttribute('aria-label', image.alt ? 'Открыть на весь экран: ' + image.alt : 'Открыть изображение на весь экран')
+    button.title = 'Открыть на весь экран'
+    const lens = document.createElement('span')
+    lens.className = 'lens'
+    lens.setAttribute('aria-hidden', 'true')
+    button.append(lens)
+    button.addEventListener('click', () => openImage(image))
+    item.before(frame)
+    frame.append(item, button)
+  }
+}
+const vImageButtons = { mounted: addImageButtons, updated: addImageButtons }
 function openSearch() {
+  if (imageDialog.value.open) return
   filter.value = ''
   if (!dialog.value.open) dialog.value.showModal()
 }
@@ -79,7 +164,10 @@ function closeResult(event) {
   dialog.value.close()
   if (event.currentTarget.hash === route.value) showTarget()
 }
-watch(route, showTarget)
+watch(route, () => {
+  imageDialog.value.close()
+  showTarget()
+})
 onMounted(() => {
   addEventListener('hashchange', hashChanged)
   addEventListener('keydown', keyboard)
@@ -125,8 +213,9 @@ onUnmounted(() => {
           </div>
           <div class="portrait-frame">
             <div class="portrait-inner">
-              <img :src="cover" width="992" height="1424" fetchpriority="high" alt="Фигуры в багровых капюшонах перед готическим сводом">
+              <img ref="coverImage" :src="cover" width="992" height="1424" fetchpriority="high" alt="Фигуры в багровых капюшонах перед готическим сводом">
             </div>
+            <button type="button" class="image-control" aria-label="Открыть обложку на весь экран" title="Открыть на весь экран" @click="openImage($refs.coverImage)"><span class="lens" aria-hidden="true"></span></button>
           </div>
         </section>
         <section class="sections">
@@ -145,7 +234,7 @@ onUnmounted(() => {
         <article class="article">
           <div class="crumb"><a href="#/">Архив</a><template v-if="article.folder"> / {{ article.folder.replaceAll('/', ' / ') }}</template></div>
           <h1>{{ article.title }}</h1>
-          <div class="prose" v-html="renderedArticle"></div>
+          <div v-image-buttons class="prose" v-html="renderedArticle"></div>
           <nav v-if="article.related.length" class="related" aria-label="Связанные статьи">
             <h2>Связанные статьи</h2>
             <a v-for="id in article.related" :key="id" :href="url(id)">{{ byId.get(id).title }}</a>
@@ -164,6 +253,17 @@ onUnmounted(() => {
       <footer><span aria-hidden="true">✦</span> Mortalis <span>Архив мира</span></footer>
     </main>
   </div>
+  <dialog ref="imageDialog" class="image-dialog" aria-label="Просмотр изображения" @close="endImageDrag(); preview = null">
+    <div v-if="preview" ref="imageStage" class="image-stage" :class="{ 'image-zoomed': imageWidth !== null, 'image-dragging': imageDragging }" tabindex="0" aria-label="Область изображения" @click.self="imageDialog.close()" @wheel="zoomImage">
+      <img ref="previewImage" :src="preview.src" :alt="preview.alt" :style="{ width: imageWidth === null ? undefined : imageWidth + 'px' }"
+        draggable="false" @pointerdown="startImageDrag" @pointermove="moveImageDrag" @lostpointercapture="endImageDrag">
+    </div>
+    <div class="image-toolbar">
+      <span class="image-zoom-hint">Shift + колёсико</span>
+      <button type="button" class="image-control" :aria-pressed="imageWidth !== null && imageWidth === previewImage?.naturalWidth" @click="toggleImageSize">100%</button>
+      <button type="button" class="image-control" aria-label="Закрыть изображение" title="Закрыть" autofocus @click="imageDialog.close()">×</button>
+    </div>
+  </dialog>
   <dialog ref="dialog" class="search-dialog" @click.self="dialog.close()">
     <div class="dialog-body">
       <form class="dialog-bar" @submit.prevent="openFirstResult">

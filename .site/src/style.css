@@ -181,7 +181,29 @@ main { min-width: 0; outline: none; display: flex; flex-direction: column; }
 .article a, .toc a:hover { color: var(--accent); }
 .prose { font-size: 17px; line-height: 1.78; overflow-wrap: anywhere; }
 .prose a { text-decoration: underline; text-underline-offset: .2em; }
-.prose img { display: block; max-width: 100%; height: auto; margin: 1.25em 0; border: 1px solid var(--border); }
+.prose img { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); }
+.image-preview { display: block; position: relative; width: fit-content; max-width: 100%; margin: 1.25em 0; }
+.image-control {
+  display: inline-grid; place-items: center; min-width: 44px; min-height: 44px;
+  padding: 0 10px; border: 1px solid #a35460; color: var(--ink); background: var(--panel);
+}
+.image-control:hover, .image-control[aria-pressed="true"] { background: #48222e; }
+.image-control:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.image-preview > .image-control, .portrait-frame > .image-control { position: absolute; right: 8px; bottom: 8px; }
+
+body:has(.image-dialog[open]) { overflow: hidden; }
+.image-dialog {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0; background: #0b090d; color: var(--ink);
+}
+.image-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.image-toolbar { grid-row: 1; display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px; }
+.image-zoom-hint { margin-inline-end: auto; font-size: .85rem; }
+.image-toolbar button:last-child { font-size: 24px; }
+.image-stage { grid-row: 2; display: flex; min-width: 0; overflow: auto; padding: 8px; }
+.image-stage img { display: block; flex: none; max-width: 100%; max-height: 100%; object-fit: contain; margin: auto; }
+.image-stage.image-zoomed img { height: auto; max-width: none; max-height: none; cursor: grab; }
+.image-stage.image-dragging, .image-stage.image-dragging img { cursor: grabbing; }
 .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 { font: 400 36px/1.1 var(--display); scroll-margin-top: calc(var(--masthead-height) + 22px); margin: 1.2em 0 .45em; }
 .prose h3 { font-size: 29px; }
 .prose h4, .prose h5, .prose h6 { font-size: 24px; }
