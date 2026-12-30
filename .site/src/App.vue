@@ -250,7 +250,7 @@ onUnmounted(() => {
         </nav>
       </div>
       <div v-else class="reading"><article class="article"><h1>Статья не найдена</h1><a href="#/">Вернуться в архив</a></article></div>
-      <footer><span aria-hidden="true">✦</span> Mortalis <span>Архив мира</span></footer>
+      <footer class="footer-frieze" aria-hidden="true"></footer>
     </main>
   </div>
   <dialog ref="imageDialog" class="image-dialog" aria-label="Просмотр изображения" @close="endImageDrag(); preview = null">
