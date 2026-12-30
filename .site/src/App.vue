@@ -31,7 +31,7 @@ const renderedArticle = computed(() => {
   return target.value.hit ? highlightArticle(article.value.html, target.value.hit) : article.value.html
 })
 const invalid = computed(() => Boolean(route.value && route.value !== '#/' && !article.value))
-const intro = byId.get('Введение/Введение-Оглавление') ?? notes[0]
+const intro = byId.get('Введение/Введение') ?? notes[0]
 const categories = [...Map.groupBy(notes, note => note.folder.split('/')[0] || 'Заметки')].map(([name, entries]) => ({ name, entries }))
 const descriptions = {
   Введение: 'Излом, очаги, народы и судьба Неприкаянных.',

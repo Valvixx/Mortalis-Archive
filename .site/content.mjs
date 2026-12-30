@@ -5,7 +5,7 @@ import { parse } from 'yaml'
 
 const posix = path.posix
 const attachments = /\.(avif|gif|jpe?g|png|webp|pdf|mp3|ogg|mp4|webm|wav)$/i
-const order = ['Введение-Оглавление', 'Излом', 'Очаги', 'Народы', 'Религия', 'Магия', 'Кто я']
+const order = ['Введение', 'Излом', 'Очаги', 'Народы', 'Вера', 'Магия', 'Кто я']
 const groups = ['Введение', 'Государства', 'Религия']
 const compare = (a, b) => a.localeCompare(b, 'ru', { numeric: true })
 const normalized = value => value.normalize('NFC').toLowerCase()
